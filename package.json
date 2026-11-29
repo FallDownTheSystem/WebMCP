@@ -1,0 +1,14 @@
+{
+	"name": "@falldownthesystem/webmcp",
+	"version": "0.2.0",
+	"private": true,
+	"description": "A local CLI and stdio bridge for official WebMCP page tools",
+	"type": "module",
+	"bin": {"webmcp": "src/main.js"},
+	"engines": {"node": ">=22"},
+	"repository": {"type": "git", "url": "git+https://github.com/FallDownTheSystem/WebMCP.git"},
+	"license": "MIT",
+	"scripts": {"test": "node --test"},
+	"dependencies": {"@modelcontextprotocol/sdk": "^1.32.2", "ws": "^8.23.1"},
+	"files": ["src/main.js", "src/control.js", "src/bridge.js", "src/cli.js", "src/server.js", "src/auth.js", "userscript/", "example/frame-tools.js", "CLI.md"]
+}
