@@ -117,7 +117,7 @@ const stop = exposeFrameTools({
 });
 ```
 
-The adapter has no dependencies. Copy it into the project, or import it from `https://cdn.jsdelivr.net/npm/@falldownthesystem/webmcp@0.2.0/example/frame-tools.js`.
+The adapter has no dependencies. Copy it into the project, or import it from `https://cdn.jsdelivr.net/npm/@falldownthesystem/webmcp@0.3.0/example/frame-tools.js`.
 
 <details>
 <summary><b>How the message channel works</b></summary>
@@ -195,7 +195,7 @@ Add a read-only tool named "read" for the board's visible content:
   returns HTML or form values.
 
 Expose every tool with the frame adapter at
-https://cdn.jsdelivr.net/npm/@falldownthesystem/webmcp@0.2.0/example/frame-tools.js:
+https://cdn.jsdelivr.net/npm/@falldownthesystem/webmcp@0.3.0/example/frame-tools.js:
 exposeFrameTools({ parentOrigin: 'https://claude.ai', tools: [...sdkTools, read] })
 Don't call registerTools or document.modelContext inside the board.
 ```

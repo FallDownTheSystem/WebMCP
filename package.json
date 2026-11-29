@@ -1,6 +1,6 @@
 {
 	"name": "@falldownthesystem/webmcp",
-	"version": "0.2.0",
+	"version": "0.3.0",
 	"description": "An MCP server and CLI that call the WebMCP tools of pages open in your browser",
 	"keywords": ["webmcp", "mcp", "model-context-protocol", "userscript", "tampermonkey", "agent", "cli"],
 	"homepage": "https://github.com/FallDownTheSystem/WebMCP#readme",
