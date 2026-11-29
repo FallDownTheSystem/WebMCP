@@ -88,6 +88,9 @@ function manager(resource) {
         return el;
     };
     globalThis.GM_getResourceText = name => name === 'polyfill' ? resource : undefined;
+    const values = new Map();
+    globalThis.GM_getValue = (key, fallback) => values.has(key) ? structuredClone(values.get(key)) : fallback;
+    globalThis.GM_setValue = (key, value) => { values.set(key, structuredClone(value)); };
     let serial = 0;
     const requests = new Map();
     globalThis.finishGM = (id, event, response) => {
@@ -137,6 +140,30 @@ async function install(page, origins, daemon, source, resource, issues) {
     await cdp.send('Page.addScriptToEvaluateOnNewDocument', {worldName,
         source:`if (${matchFrame}${JSON.stringify(origins)}.includes(location.origin)) {\n(${manager})(${JSON.stringify(resource)});\n${source}\n}`});
     return () => sent;
+}
+
+// The prompt lives in a closed shadow root, which only the protocol's piercing DOM view can reach.
+// The click goes through the input pipeline, so the userscript sees a trusted event like a person's.
+async function answerPrompt(page, choice) {
+    const cdp = await page.createCDPSession();
+    try {
+        for (const end = Date.now() + 8000; Date.now() < end; await delay(100)) {
+            const {root} = await cdp.send('DOM.getDocument', {depth:-1, pierce:true});
+            const find = node => {
+                const attrs = node.attributes ?? [];
+                for (let i = 0; i < attrs.length; i += 2) if (attrs[i] === 'data-choice' && attrs[i + 1] === choice) return node;
+                for (const next of [...(node.children ?? []), ...(node.shadowRoots ?? [])]) { const hit = find(next); if (hit) return hit; }
+                return null;
+            };
+            const button = find(root);
+            if (!button) continue;
+            const {model} = await cdp.send('DOM.getBoxModel', {backendNodeId:button.backendNodeId});
+            const [x1, y1, , , x3, y3] = model.content;
+            await page.mouse.click((x1 + x3) / 2, (y1 + y3) / 2);
+            return;
+        }
+        throw new Error(`No approval prompt with a ${choice} button appeared`);
+    } finally { await cdp.detach(); }
 }
 
 async function run() {
@@ -217,7 +244,13 @@ async function run() {
         assert.ok(read && set, `Expected both stockroom tools; last catalog: ${JSON.stringify(names)}`);
         assert.deepEqual(names, [read,set].sort(), 'no unrelated tools may be published');
         const call = (name, args = {}) => mcp('webmcp_call_tool', {name, arguments:args});
-        assert.equal(await call(read), '6');
+        // The first call waits on the prompt. A click inside its arming delay must not count:
+        // if it did, the prompt would be gone and the second answer would find no button.
+        const first = call(read);
+        await answerPrompt(page, 'tab');
+        await delay(700);
+        await answerPrompt(page, 'tab');
+        assert.equal(await first, '6');
         await call(set, {low:true});
         await stock.waitForFunction(() => document.querySelector('#count').innerText === '2', {timeout:5000});
         assert.equal(await count(), '2');
@@ -230,10 +263,12 @@ async function run() {
         const cli = await promisify(execFile)(process.execPath, [main,'tools','list'], {env:{...process.env,...env}, timeout:10000});
         assert.deepEqual(JSON.parse(cli.stdout).tools.map(t => t.name).sort(), names);
         for (const f of page.frames()) {
-            assert.deepEqual(await f.evaluate(() => [testClicks, testWindowReplies, typeof GM_xmlhttpRequest]), [0,0,'undefined']);
+            // The early click hit a disabled button, which fires no click event at all.
+            const clicks = f === page.mainFrame() ? 1 : 0;
+            assert.deepEqual(await f.evaluate(() => [testClicks, testWindowReplies, typeof GM_xmlhttpRequest]), [clicks,0,'undefined']);
         }
         assert.deepEqual(issues, []);
-        console.log('PASS: isolated Edge, stdio MCP and CLI; stockroom 6 → 2 without pairing or clicks, sibling excluded.');
+        console.log('PASS: isolated Edge, stdio MCP and CLI; one approval for the frame, stockroom 6 → 2, sibling excluded.');
     } finally {
         try { await browser?.close(); }
         finally {

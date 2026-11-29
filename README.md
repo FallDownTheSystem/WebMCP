@@ -61,7 +61,7 @@ The userscript closes both gaps. On every HTTPS page and on localhost, it loads 
    webmcp tools list
    ```
 
-   `{"tools":[]}` means the bridge runs but no open tab publishes a tool.
+   `{"tools":[]}` means the bridge runs but no open tab publishes a tool. The first call to a tab's tools waits until you approve it in that tab.
 
 The bridge starts the first time a command needs it. Tabs that opened before it keep retrying and connect on their own.
 
@@ -209,9 +209,13 @@ Keep the board open in Claude Design, in a browser with the userscript installed
 - The bridge listens only on loopback, port `4797` by default, and rejects any other Host header.
 - Web pages can't reach the bridge. It refuses every browser request that doesn't come from an extension, and a tab can publish and answer only its own tools.
 - The CLI and MCP server sign each request with a key stored in `~/.webmcp-local`. Pages never see it.
-- Tool names, descriptions and results come from web pages. Treat them as untrusted input, and read a tool's description before your agent calls it. Turn the userscript off to disconnect every tab.
+- Your agent sees every open tab's tools, but it can't run one until you approve that tab or frame. The first call shows a prompt in the page, and the call waits for your answer:
+  - **Allow in this tab** lasts until the tab reloads.
+  - **Always allow** remembers the site. For a frame, it covers the sibling subdomains too, since design canvases give each board its own.
+  - **Deny** refuses every call to that tab or frame until the tab reloads.
 
-Every open tab with tools is reachable by default. If you want a tighter gate, the bridge is the place to add it: an allowlist of origins whose tools it publishes, a prompt in the browser that approves each call before it runs, or a one-time pairing that you confirm in the page before a site joins.
+  The **Agent access** notice in the corner revokes both kinds of approval. Click its light to fold it. A page can't approve its own prompt: the buttons accept only real clicks, and they unlock after a short delay. If the page hides or removes the prompt, the call fails.
+- Tool names, descriptions and results come from web pages. Treat them as untrusted input, and read a tool's description before your agent calls it. Turn the userscript off to disconnect every tab.
 
 ## Development
 
