@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 30 880 340" width="880" height="340" role="img" aria-labelledby="title desc">
+	<title id="title">How a tool call reaches a page</title>
+	<desc id="desc">Your agent talks to the webmcp server over MCP or the CLI. The server runs a local bridge on 127.0.0.1:4797. A userscript in a browser tab polls the bridge and forwards each call to the tools the page registered, or to the tools an iframe on the page published.</desc>
+	<defs>
+		<marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+			<path d="M1 1 9 5 1 9" fill="none" stroke="#c2410c" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+		</marker>
+		<style>
+			text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif; fill: #1f2328; }
+			.title { font-size: 16px; font-weight: 600; }
+			.label { font-size: 14px; fill: #59636e; }
+			.small { font-size: 13px; fill: #59636e; }
+			.code { font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace; font-size: 13px; }
+			.box { fill: #f6f8fa; stroke: #d1d9e0; stroke-width: 1.5; }
+			.inner { fill: #ffffff; stroke: #d1d9e0; stroke-width: 1.5; }
+			.window { fill: none; stroke: #d1d9e0; stroke-width: 1.5; }
+			.ours { fill: #fff7f2; stroke: #c2410c; stroke-width: 1.5; }
+			.wire { stroke: #c2410c; stroke-width: 2; fill: none; stroke-linecap: round; }
+		</style>
+	</defs>
+
+	<rect class="box" x="0.75" y="140.75" width="180" height="118.5" rx="10"/>
+	<text class="title" x="20" y="176">Your agent</text>
+	<text class="label" x="20" y="200">Claude Code, Codex,</text>
+	<text class="label" x="20" y="219">any MCP client</text>
+	<text class="code" x="20" y="244">webmcp --mcp</text>
+
+	<path class="wire" d="M184 200H256" marker-end="url(#arrow)"/>
+	<text class="small" x="220" y="189" text-anchor="middle">MCP or CLI</text>
+
+	<rect class="ours" x="260.75" y="140.75" width="180" height="118.5" rx="10"/>
+	<text class="title" x="280" y="176">Local bridge</text>
+	<text class="label" x="280" y="200">Starts on first use,</text>
+	<text class="label" x="280" y="219">loopback only</text>
+	<text class="code" x="280" y="244">127.0.0.1:4797</text>
+
+	<path class="wire" d="M444 200H532" marker-end="url(#arrow)"/>
+	<text class="small" x="482" y="189" text-anchor="middle">HTTP poll</text>
+
+	<rect class="window" x="520.75" y="40.75" width="358.5" height="318.5" rx="12"/>
+	<path d="M521.5 76.75H878.5" stroke="#d1d9e0" stroke-width="1.5"/>
+	<text class="small" x="540" y="63">Browser tab</text>
+
+	<rect class="ours" x="536.75" y="92.75" width="100" height="250.5" rx="8"/>
+	<text class="title" x="586.75" y="223" text-anchor="middle">Userscript</text>
+
+	<rect class="box" x="676.75" y="92.75" width="186.5" height="250.5" rx="8"/>
+	<text class="title" x="692" y="121">Page</text>
+	<text class="code" x="692" y="146">registerTool()</text>
+
+	<rect class="inner" x="690.75" y="170.75" width="158.5" height="72.5" rx="6"/>
+	<text class="title" x="706" y="200">Board iframe</text>
+	<text class="code" x="706" y="225">frame1.snapshot</text>
+
+	<rect class="inner" x="690.75" y="256.75" width="158.5" height="72.5" rx="6"/>
+	<text class="title" x="706" y="286">Board iframe</text>
+	<text class="code" x="706" y="311">frame2.read</text>
+
+	<path class="wire" d="M640 128H672" marker-end="url(#arrow)"/>
+	<path class="wire" d="M640 207H686" marker-end="url(#arrow)"/>
+	<path class="wire" d="M640 293H686" marker-end="url(#arrow)"/>
+</svg>

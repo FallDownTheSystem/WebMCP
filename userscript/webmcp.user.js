@@ -1,13 +1,14 @@
 // ==UserScript==
 // @name         WebMCP — page tools for the local CLI
 // @namespace    https://github.com/FallDownTheSystem/WebMCP
-// @version      0.3.0
+// @version      0.4.0
 // @description  Automatically connect published page and embedded app tools to the local CLI and MCP server.
 // @match        https://*/*
 // @match        http://localhost/*
 // @match        http://127.0.0.1/*
 // @run-at       document-start
 // @sandbox      DOM
+// @inject-into  content
 // @grant        GM_addElement
 // @grant        GM_getResourceText
 // @grant        GM_xmlhttpRequest

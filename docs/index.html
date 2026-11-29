@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<meta name="color-scheme" content="light dark">
+	<title>WebMCP bridge demo</title>
+	<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@ui-sdk/web@0.1.0-beta.17/browser/web.css">
+	<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+	<main>
+		<h1>WebMCP bridge demo</h1>
+		<p>This page and the panel inside it publish WebMCP tools. With the <a href="https://github.com/FallDownTheSystem/WebMCP#install">userscript and bridge installed</a>, run <code>webmcp tools list</code> and call them from your agent.</p>
+		<p id="status" class="status">Checking for <code>document.modelContext</code>…</p>
+
+		<section aria-labelledby="notes-heading">
+			<h2 id="notes-heading">Notes on this page</h2>
+			<p>Tools: <code>add_note</code> and <code>list_notes</code>, plus UI SDK's <code>snapshot</code>, <code>query</code> and <code>act</code> for the controls below.</p>
+			<form id="note-form" class="row">
+				<ui-field name="note">
+					<ui-field-label>New note</ui-field-label>
+					<ui-input><input autocomplete="off" required></ui-input>
+				</ui-field>
+				<ui-button><button type="submit">Add note</button></ui-button>
+			</form>
+			<ul id="notes" aria-label="Notes"></ul>
+		</section>
+
+		<section aria-labelledby="frame-heading">
+			<h2 id="frame-heading">A panel in an iframe</h2>
+			<p>The panel publishes its tools through the frame adapter, so they appear as <code>frame1.*</code>. It runs on the same origin as this page, so it tests the message channel but not a cross-origin canvas such as Claude Design.</p>
+			<iframe src="frame.html" title="Counter panel"></iframe>
+		</section>
+	</main>
+
+	<script type="module">
+		const sdk = 'https://esm.sh/@ui-sdk/web@0.1.0-beta.17';
+		const deps = '?deps=@ui-sdk/core@0.1.0-beta.17';
+		const {createAgent, registerTools} = await import(`${sdk}/agent${deps}`);
+		const agent = createAgent({allow: step => !step.confirm});
+		await Promise.all(['field', 'input', 'button'].map(name => import(`${sdk}/${name}${deps}`)));
+
+		const notes = ['Water the ferns'];
+		const list = document.getElementById('notes');
+		const render = () => list.replaceChildren(...notes.map(text => Object.assign(document.createElement('li'), {textContent: text})));
+		const add = text => { notes.push(text); render(); return {notes: [...notes]}; };
+		render();
+
+		const form = document.getElementById('note-form');
+		form.addEventListener('submit', event => {
+			event.preventDefault();
+			const input = form.querySelector('input');
+			if (input.value.trim()) add(input.value.trim());
+			input.value = '';
+		});
+
+		const status = document.getElementById('status');
+		const context = document.modelContext;
+		if (!context?.registerTool) {
+			status.textContent = 'No document.modelContext here. Install the userscript, then reload this page.';
+		} else {
+			status.textContent = 'document.modelContext is available. This page has published its tools.';
+			context.registerTool({
+				name: 'add_note',
+				description: 'Add a note to the list on this page',
+				inputSchema: {type: 'object', properties: {text: {type: 'string', description: 'The note text'}}, required: ['text'], additionalProperties: false},
+				execute: ({text}) => {
+					if (typeof text !== 'string' || !text.trim()) throw new Error('Give the note some text');
+					return add(text.trim());
+				},
+			});
+			context.registerTool({
+				name: 'list_notes',
+				description: 'List the notes on this page',
+				inputSchema: {type: 'object', properties: {}, additionalProperties: false},
+				execute: () => ({notes: [...notes]}),
+			});
+			registerTools(agent, {allow: () => true});
+		}
+	</script>
+</body>
+</html>

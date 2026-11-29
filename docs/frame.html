@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<meta name="color-scheme" content="light dark">
+	<title>Counter panel</title>
+	<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@ui-sdk/web@0.1.0-beta.17/browser/web.css">
+	<link rel="stylesheet" href="demo.css">
+</head>
+<body class="frame">
+	<p>Tools: <code>get_count</code>, plus <code>snapshot</code>, <code>query</code> and <code>act</code> for this counter.</p>
+	<ui-number-input id="count" default-value="3" min="0">
+		<ui-number-input-group>
+			<ui-number-input-decrement><button aria-label="Decrease">−</button></ui-number-input-decrement>
+			<ui-number-input-control><input aria-label="Count"></ui-number-input-control>
+			<ui-number-input-increment><button aria-label="Increase">+</button></ui-number-input-increment>
+		</ui-number-input-group>
+	</ui-number-input>
+
+	<script type="module">
+		const sdk = 'https://esm.sh/@ui-sdk/web@0.1.0-beta.17';
+		const deps = '?deps=@ui-sdk/core@0.1.0-beta.17';
+		const {agentTools, createAgent} = await import(`${sdk}/agent${deps}`);
+		const agent = createAgent({allow: step => !step.confirm});
+		await import(`${sdk}/number-input${deps}`);
+		const {exposeFrameTools} = await import('https://cdn.jsdelivr.net/gh/FallDownTheSystem/WebMCP@main/example/frame-tools.js');
+
+		let count = 3;
+		document.getElementById('count').addEventListener('valuechange', event => { count = event.detail?.value ?? count; });
+
+		const sdkTools = agentTools.map(({name, description, inputSchema}) => ({
+			name, description, inputSchema,
+			execute: input => agent[name](input),
+		}));
+		const getCount = {
+			name: 'get_count',
+			description: 'Read the counter value in this panel',
+			inputSchema: {type: 'object', properties: {}, additionalProperties: false},
+			execute: () => ({count}),
+		};
+
+		// The demo frame and its page share one origin; a real embed names its viewer's exact origin.
+		exposeFrameTools({parentOrigin: location.origin, tools: [...sdkTools, getCount]});
+	</script>
+</body>
+</html>

@@ -66,15 +66,16 @@ test('only extension-style loopback POSTs can open the channel', async t => {
 	assert.deepEqual(await ok({op:'poll',session}),{call:null});
 });
 
-test('only exact stable manager Origins get the channel cross-site exception', async t => {
+test('only extension Origins get the channel cross-site exception', async t => {
 	await start(t);
-	for (const id of ['iikmkjmpaadaobahmlepeloendndfphd','dhdgffkkebhmkfjojejmpbldmpobfkfo']) {
-		const Origin = `chrome-extension://${id}`;
+	for (const Origin of ['chrome-extension://dhdgffkkebhmkfjojejmpbldmpobfkfo','chrome-extension://jinjaccalgkegednnccohejagnlnfdag',
+		'moz-extension://0b6e1d2c-7f3a-4e59-9c1d-2a8f4b6e3c71','safari-web-extension://4f2c9a71-6d3e-4b8a-9f10-7c5e2d8a1b34']) {
+		const id = Origin.split('://')[1];
 		const options = {headers:{...headers,Origin,'Sec-Fetch-Site':'cross-site'}};
 		const {session} = await ok(open,options);
 		assert.deepEqual(await ok({op:'poll',session},options),{call:null});
 		await ok({op:'close',session},options);
-		for (const invalid of [`https://${id}`,`${Origin}/`,`${Origin}.test`,'null',origin]) {
+		for (const invalid of [`https://${id}`,`${Origin}/`,`${Origin}.test`,`${Origin}:80`,'chrome://extensions','null',origin]) {
 			assert.equal((await post(open,{headers:{...options.headers,Origin:invalid}})).status,403);
 		}
 		assert.equal((await post(open,{headers:{Origin,'Sec-Fetch-Site':'cross-site','Content-Type':'application/json'}})).status,403);
@@ -94,7 +95,8 @@ test('install serves only the exact bundled script on the loopback Host', async 
 	assert.deepEqual(Buffer.from(await res.arrayBuffer()),expected);
 	assert.ok(![...res.headers.keys()].some(k => k.startsWith('access-control-') || k.startsWith('x-webmcp-') || k === 'set-cookie'));
 	for (const [target,options] of [[url,{method:'POST'}],[url,{method:'OPTIONS'}],[url,{headers:{Origin:origin}}],
-		[`${url}?file=control.key`,{}],[`http://${address}/install/other.user.js`,{}]]) {
+		[`${url}?file=control.key`,{}],[`http://${address}/install/other.user.js`,{}],
+		[`http://${address}/control`,{method:'POST',headers:{Origin:origin}}],[`http://${address}/page`,{}]]) {
 		assert.equal((await fetch(target,options)).status,403);
 	}
 	const wrongHost = request(url,{headers:{Host:'attacker.test'}});
@@ -133,7 +135,7 @@ test('parallel same-origin opens are isolated and route through authenticated co
 	const {id} = await nextCall(owner);
 	await ok({op:'result',session:owner,id,error:'unavailable'});
 	assert.deepEqual(await failed,{content:[{type:'text',text:'unavailable'}],isError:true});
-	for (const op of ['list','pair','call']) assert.equal((await post({op,session:owner})).status,400);
+	for (const op of ['list','call']) assert.equal((await post({op,session:owner})).status,400);
 	assert.equal((await post({op:'close',session:name.split(':')[0]})).status,403);
 	assert.deepEqual(await ok({op:'close',session:owner}),{ok:true});
 	assert.equal((await control('list')).tools.length,1);

@@ -2,7 +2,6 @@ import {createServer} from 'node:http';
 import {readFile} from 'node:fs/promises';
 import {randomBytes} from 'node:crypto';
 import {matches, signature} from './auth.js';
-import {WebSocketServer} from 'ws';
 import {address, host, port, credential} from './control.js';
 
 const MAX = 1024 * 1024;
@@ -29,10 +28,10 @@ function toolResult(text, failed) {
 }
 const CHANNEL_MAX = 128 * 1024;
 const CHANNEL_IDLE_MS = 15000;
-const MANAGER_ORIGINS = new Set([
-	'chrome-extension://iikmkjmpaadaobahmlepeloendndfphd', // Stable Tampermonkey on Edge
-	'chrome-extension://dhdgffkkebhmkfjojejmpbldmpobfkfo', // Stable Tampermonkey on Chrome
-]);
+// A web page cannot send an extension-scheme Origin, and an extension can only reach this JSON
+// endpoint with host permission for loopback, since preflights are refused. So any userscript
+// manager qualifies. Firefox gives each install its own random ID, which rules out an ID list.
+const MANAGER_ORIGIN = /^(?:chrome-extension|moz-extension|safari-web-extension):\/\/[a-z0-9-]+$/i;
 const bundledScript = new URL('../userscript/webmcp.user.js', import.meta.url);
 
 function channelError(status, message) { return Object.assign(new Error(message), {status}); }
@@ -80,8 +79,7 @@ async function channelBody(req) {
 export async function serve({userscriptIdleMs = CHANNEL_IDLE_MS} = {}) {
 	const key = await credential();
 	const nonces = new Map();
-	const tickets = new Map(), pages = new Map();
-	const sockets = new WebSocketServer({noServer:true, maxPayload:MAX, perMessageDeflate:false});
+	const pages = new Map();
 	const sessions = new Map(); // Private bearers never double as public page IDs.
 	const admitRequest = rateLimit(256, 1000), admitOpen = rateLimit(32, 10000);
 	let channelRequests = 0;
@@ -143,14 +141,6 @@ export async function serve({userscriptIdleMs = CHANNEL_IDLE_MS} = {}) {
 	async function dispatch(op, params) {
 		expireSessions();
 		if (!object(params)) throw new Error('Invalid parameters');
-		if (op === 'pair') {
-			const origin = originOf(params.origin);
-			for (const [k,t] of tickets) if (t.expires <= Date.now() || t.origin === origin) tickets.delete(k);
-			if (tickets.size >= 64) throw new Error('Too many pending pairing requests');
-			const token = randomBytes(24).toString('hex');
-			tickets.set(token, {origin, expires:Date.now()+120000});
-			return {origin,token,server:`ws://${address}/page`};
-		}
 		if (op === 'list') return {tools:[...pages.values()].flatMap(p => [...p.tools.values()].map(t => ({...t,name:`${p.id}:${t.name}`,origin:p.origin})))};
 		if (op !== 'call' || typeof params.name !== 'string' || !object(params.arguments ?? {})) throw new Error('Invalid bridge operation');
 		const sep = params.name.indexOf(':');
@@ -159,13 +149,11 @@ export async function serve({userscriptIdleMs = CHANNEL_IDLE_MS} = {}) {
 		if (page.pending.size >= 32) throw new Error('Too many outstanding calls');
 		const id = randomBytes(16).toString('hex');
 		const call = {id,name,arguments:params.arguments ?? {}};
-		const wire = JSON.stringify(page.ws ? {type:'call',...call} : {call});
-		if (!page.ws && Buffer.byteLength(wire) > CHANNEL_MAX) throw new Error('Call too large for userscript channel');
+		if (Buffer.byteLength(JSON.stringify({call})) > CHANNEL_MAX) throw new Error('Call too large for userscript channel');
 		return new Promise((resolve,reject) => {
 			const done = (err,result) => {clearTimeout(timer); page.pending.delete(id); if (err) reject(err); else resolve(result);};
 			const timer = setTimeout(() => done(new Error('Page tool timed out')),60000);
-			page.pending.set(id, {done, call:page.ws ? null : call});
-			if (page.ws) page.ws.send(wire, err => {if (err) done(err);});
+			page.pending.set(id, {done, call});
 		});
 	}
 	const server = createServer(async (req,res) => {
@@ -173,7 +161,7 @@ export async function serve({userscriptIdleMs = CHANNEL_IDLE_MS} = {}) {
 		if (req.headers.host !== address || req.headersDistinct.host?.length !== 1) return reject();
 		const origin = req.headers.origin, site = req.headers['sec-fetch-site'];
 		if (req.url === '/userscript/channel') {
-			const manager = MANAGER_ORIGINS.has(origin);
+			const manager = typeof origin === 'string' && MANAGER_ORIGIN.test(origin);
 			if (req.method !== 'POST' || req.headers['x-webmcp-client'] !== 'userscript-v1') return reject();
 			if (origin !== undefined && !manager) return reject();
 			if (site !== undefined && site !== 'none' && !(manager && site === 'cross-site')) return reject();
@@ -224,34 +212,6 @@ export async function serve({userscriptIdleMs = CHANNEL_IDLE_MS} = {}) {
 			const result = await dispatch(op,params);
 			res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'}); res.end(JSON.stringify(result));
 		} catch (err) {res.writeHead(400,{'Content-Type':'application/json'}); res.end(JSON.stringify({error:err.message}));}
-	});
-	server.on('upgrade',(req,socket,head) => {
-		let origin;
-		try {origin=originOf(req.headers.origin);} catch {socket.destroy(); return;}
-		if (req.url !== '/page' || req.headers.host !== address || sockets.clients.size >= 64 || ![...tickets.values()].some(t=>t.origin === origin && t.expires>Date.now())) {socket.destroy(); return;}
-		sockets.handleUpgrade(req,socket,head,ws => {
-			const id = randomBytes(8).toString('hex');
-			const page={ws,id,origin,tools:new Map(),pending:new Map()};
-			const deadline=setTimeout(()=>ws.terminate(),5000);
-			ws.on('error',()=>ws.terminate());
-			ws.on('close',()=>{clearTimeout(deadline); disconnect(page,'Page disconnected');});
-			ws.on('message',(raw,binary)=>{
-				try {
-					if (binary) throw new Error();
-					const msg=JSON.parse(raw);
-					if (!pages.has(id)) {
-						const t=tickets.get(msg.token);
-						if (msg.type!=='pair' || t?.origin!==origin || t.expires<=Date.now()) throw new Error();
-						tickets.delete(msg.token); clearTimeout(deadline); pages.set(id,page); ws.send('{"type":"paired"}');
-					} else if (msg.type==='tools') page.tools=toolMap(msg.tools);
-					else if (msg.type==='result') {
-						const failed=typeof msg.error==='string', text=failed?msg.error:msg.text;
-						if (typeof text!=='string') throw new Error();
-						page.pending.get(msg.id)?.done(null,toolResult(text,failed));
-					} else throw new Error();
-				} catch {ws.close(1008,'Invalid page message');}
-			});
-		});
 	});
 	server.once('close',() => {for (const [session,page] of sessions) closeSession(session,page,'Bridge closed');});
 	await new Promise((resolve,reject)=>{server.once('error',reject); server.listen(port,host,resolve);});

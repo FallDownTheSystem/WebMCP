@@ -1,0 +1,60 @@
+body {
+	margin: 0;
+	font: 16px/1.5 var(--ui-font-sans, system-ui, sans-serif);
+	background: var(--ui-background, Canvas);
+	color: var(--ui-foreground, CanvasText);
+}
+
+main {
+	max-width: 44rem;
+	margin: 0 auto;
+	padding: 3rem 1.5rem 4rem;
+}
+
+h1 {
+	margin: 0 0 1rem;
+	font-size: 1.75rem;
+	line-height: 1.2;
+}
+
+h2 {
+	margin: 2.5rem 0 0.5rem;
+	font-size: 1.125rem;
+}
+
+code {
+	font: 0.875em ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+.status {
+	padding: 0.75rem 1rem;
+	border: 1px solid var(--ui-border, GrayText);
+	border-radius: 0.5rem;
+}
+
+.row {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: end;
+	gap: 0.75rem;
+}
+
+.row ui-field {
+	flex: 1 1 16rem;
+}
+
+iframe {
+	display: block;
+	width: 100%;
+	height: 11rem;
+	border: 1px solid var(--ui-border, GrayText);
+	border-radius: 0.5rem;
+}
+
+body.frame {
+	padding: 1rem 1.25rem;
+}
+
+body.frame p {
+	margin: 0 0 1rem;
+}

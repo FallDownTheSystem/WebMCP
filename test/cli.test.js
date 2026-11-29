@@ -6,10 +6,8 @@ import {InMemoryTransport} from '@modelcontextprotocol/sdk/inMemory.js';
 import {runCli} from '../src/cli.js';
 import {createMcpServer} from '../src/server.js';
 
-const origin = 'https://calendar.example';
 const tool = {name: 'calendar-day', description: 'Get a day', inputSchema: {type: 'object'}};
 const catalog = {tools: [tool]};
-const pairing = {origin, token: 'example-token', server: 'example-server'};
 const content = {content: [{type: 'text', text: 'Monday'}]};
 
 async function invoke(args, dispatch, input = []) {
@@ -23,7 +21,7 @@ test('CLI and MCP wrappers use identical operations and preserve results', async
     const calls = [];
     const dispatch = async (op, params) => {
         calls.push([op, params]);
-        return {list: catalog, pair: pairing, call: content}[op];
+        return {list: catalog, call: content}[op];
     };
     const server = createMcpServer(dispatch);
     const client = new Client({name: 'test', version: '1'}, {capabilities: {}});
@@ -32,10 +30,9 @@ test('CLI and MCP wrappers use identical operations and preserve results', async
     try {
         await client.connect(a);
         const wrappers = (await client.listTools()).tools;
-        assert.deepEqual(wrappers.map(t => t.name), ['webmcp_pair', 'webmcp_list_tools', 'webmcp_call_tool']);
+        assert.deepEqual(wrappers.map(t => t.name), ['webmcp_list_tools', 'webmcp_call_tool']);
         assert.deepEqual(calls, []); // MCP discovery is a snapshot of stable wrappers.
         for (const [argv, name, args, expected, op, params] of [
-            [['pair', origin], 'webmcp_pair', {origin}, pairing, 'pair', {origin}],
             [['tools', 'list'], 'webmcp_list_tools', {}, catalog, 'list', {}],
             [['tools', 'call', tool.name, '{"day":1}'], 'webmcp_call_tool', {name: tool.name, arguments: {day: 1}}, content, 'call', {name: tool.name, arguments: {day: 1}}],
             [['tools', 'call', tool.name], 'webmcp_call_tool', {name: tool.name}, content, 'call', {name: tool.name, arguments: {}}]
@@ -46,7 +43,7 @@ test('CLI and MCP wrappers use identical operations and preserve results', async
             assert.deepEqual(calls.splice(0), [[op, params], [op, params]]);
         }
         await assert.rejects(client.callTool({name: 'webmcp_call_tool', arguments: {name: 'a', arguments: []}}), /JSON object/);
-        await assert.rejects(client.callTool({name: 'webmcp_pair', arguments: {}}), /origin/);
+        await assert.rejects(client.callTool({name: 'webmcp_pair', arguments: {origin: 'https://a.example'}}), /Unknown MCP tool/);
         await assert.rejects(client.callTool({name: 'webmcp_list_tools', arguments: {debug: true}}), /Unexpected argument/);
         await assert.rejects(client.callTool({name: '_webmcp_define-mcp-tool'}), /Unknown MCP tool/);
         assert.deepEqual(calls, []);
@@ -64,7 +61,7 @@ test('CLI accepts JSON from stdin, including split UTF-8 characters', async () =
 test('CLI rejects invalid usage before dispatching', async () => {
     let count = 0;
     const dispatch = () => { count++; };
-    for (const argv of [[], ['pair'], ['pair', ''], ['tools', 'list', 'extra'], ['tools', 'call'],
+    for (const argv of [[], ['pair', 'https://a.example'], ['tools', 'list', 'extra'], ['tools', 'call'],
         ['tools', 'call', 'n', '{}', 'extra'], ['prompts', 'list'], ['sampling', 'create'],
         ...['[]', 'false', 'null', '1', '{invalid', '"text"', '-'].map(v => ['tools', 'call', 'n', v])]) {
         const reply = await invoke(argv, dispatch);

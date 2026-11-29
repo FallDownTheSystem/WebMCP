@@ -1,0 +1,2 @@
+# The npm bin runs through its shebang; a CR after "node" breaks it on macOS and Linux.
+src/main.js text eol=lf

@@ -6,13 +6,8 @@ import manifest from '../package.json' with {type: 'json'};
 
 const tools = [
     {
-        name: 'webmcp_pair',
-        description: 'Request a manual pairing token for a specific site origin. Give it only to the user pairing that site.',
-        inputSchema: {type: 'object', required: ['origin'], properties: {origin: {type: 'string', minLength: 1}}, additionalProperties: false}
-    },
-    {
         name: 'webmcp_list_tools',
-        description: 'List the page-authored WebMCP tools currently available from paired pages, including their names and input schemas.',
+        description: 'List the page-authored WebMCP tools currently available from open pages, including their names and input schemas.',
         inputSchema: {type: 'object', properties: {}, additionalProperties: false}
     },
     {
@@ -44,8 +39,7 @@ export function createMcpServer(dispatch = control) {
 
         try {
             if (name === 'webmcp_call_tool') return await dispatch('call', {name: args.name, arguments: args.arguments ?? {}});
-            const data = name === 'webmcp_pair' ? await dispatch('pair', {origin: args.origin}) : await dispatch('list', {});
-            return {content: [{type: 'text', text: JSON.stringify(data)}]};
+            return {content: [{type: 'text', text: JSON.stringify(await dispatch('list', {}))}]};
         } catch (error) {
             return {isError: true, content: [{type: 'text', text: error.message}]};
         }

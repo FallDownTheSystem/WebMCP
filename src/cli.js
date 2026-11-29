@@ -1,7 +1,6 @@
 import {control} from './control.js';
 
-export const CLI_USAGE = `webmcp pair ORIGIN
-webmcp tools list
+export const CLI_USAGE = `webmcp tools list
 webmcp tools call NAME [JSON|-]
 webmcp --mcp      Start the stdio MCP interface
 webmcp --daemon   Run the local bridge in the foreground
@@ -34,15 +33,13 @@ async function readArguments(value, stdin) {
 }
 
 // Called with just argv by the executable. Injectable IO/control keeps tests
-// independent of a user's daemon, paired sites and token store.
+// independent of a user's daemon and key store.
 export async function runCli(args, {dispatch = control, stdin = process.stdin,
     stdout = process.stdout, stderr = process.stderr} = {}) {
     try {
         const [command, action, name, json] = args;
         let result;
-        if (command === 'pair' && args.length === 2 && action.trim()) {
-            result = await dispatch('pair', {origin: action});
-        } else if (command === 'tools' && action === 'list' && args.length === 2) {
+        if (command === 'tools' && action === 'list' && args.length === 2) {
             result = await dispatch('list', {});
         } else if (command === 'tools' && action === 'call' && name?.trim() && args.length <= 4) {
             result = await dispatch('call', {name, arguments: await readArguments(json, stdin)});

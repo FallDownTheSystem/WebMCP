@@ -1,14 +1,17 @@
 {
 	"name": "@falldownthesystem/webmcp",
 	"version": "0.2.0",
-	"private": true,
-	"description": "A local CLI and stdio bridge for official WebMCP page tools",
+	"description": "An MCP server and CLI that call the WebMCP tools of pages open in your browser",
+	"keywords": ["webmcp", "mcp", "model-context-protocol", "userscript", "tampermonkey", "agent", "cli"],
+	"homepage": "https://github.com/FallDownTheSystem/WebMCP#readme",
+	"bugs": "https://github.com/FallDownTheSystem/WebMCP/issues",
+	"repository": {"type": "git", "url": "git+https://github.com/FallDownTheSystem/WebMCP.git"},
+	"license": "MIT",
 	"type": "module",
 	"bin": {"webmcp": "src/main.js"},
 	"engines": {"node": ">=22"},
-	"repository": {"type": "git", "url": "git+https://github.com/FallDownTheSystem/WebMCP.git"},
-	"license": "MIT",
 	"scripts": {"test": "node --test"},
-	"dependencies": {"@modelcontextprotocol/sdk": "^1.32.2", "ws": "^8.23.1"},
-	"files": ["src/main.js", "src/control.js", "src/bridge.js", "src/cli.js", "src/server.js", "src/auth.js", "userscript/", "example/frame-tools.js", "CLI.md"]
+	"dependencies": {"@modelcontextprotocol/sdk": "^1.32.2"},
+	"files": ["src/", "userscript/", "example/frame-tools.js"],
+	"publishConfig": {"access": "public"}
 }
