@@ -28,6 +28,9 @@ function toolResult(text, failed) {
 }
 const CHANNEL_MAX = 128 * 1024;
 const CHANNEL_IDLE_MS = 15000;
+// A held poll needs no timer in the page, and browsers throttle the timers of hidden tabs to as little as one
+// a minute, which would outlast the idle lease. The hold stays well inside the lease so a held page never expires.
+const POLL_HOLD_MS = 10000;
 // A web page cannot send an extension-scheme Origin, and an extension can only reach this JSON
 // endpoint with host permission for loopback, since preflights are refused. So any userscript
 // manager qualifies. Firefox gives each install its own random ID, which rules out an ID list.
@@ -76,16 +79,39 @@ async function channelBody(req) {
 	} catch { /* Do not echo request fragments (which may contain a bearer token). */ }
 	throw channelError(400, 'Expected a JSON object');
 }
-export async function serve({userscriptIdleMs = CHANNEL_IDLE_MS} = {}) {
+export async function serve({userscriptIdleMs = CHANNEL_IDLE_MS, pollHoldMs = POLL_HOLD_MS} = {}) {
 	const key = await credential();
 	const nonces = new Map();
 	const pages = new Map();
 	const sessions = new Map(); // Private bearers never double as public page IDs.
 	const admitRequest = rateLimit(256, 1000), admitOpen = rateLimit(32, 10000);
+	const holdMs = Math.min(pollHoldMs, userscriptIdleMs / 2);
 	let channelRequests = 0;
 	function disconnect(page, reason) {
+		page.closed = true;
 		pages.delete(page.id);
+		page.waiter?.(null);
 		for (const pending of page.pending.values()) pending.done(new Error(reason));
+	}
+	function touch(page) {
+		if (page.closed) return;
+		page.expires = Date.now()+userscriptIdleMs; page.timer.refresh();
+	}
+	// One held poll per page: a newer poll answers the older one empty, so a page cannot pile up open requests.
+	function hold(page, res) {
+		page.waiter?.(null);
+		return new Promise(resolve => {
+			const finish = call => {
+				if (call && (res.destroyed || res.writableEnded)) return false;
+				clearTimeout(timer); res.off('close', gone);
+				if (page.waiter === finish) page.waiter = undefined;
+				touch(page); resolve({call}); return true;
+			};
+			const gone = () => finish(null);
+			const timer = setTimeout(gone, holdMs);
+			res.once('close', gone);
+			page.waiter = finish;
+		});
 	}
 	function closeSession(session, page, reason) {
 		clearTimeout(page.timer);
@@ -95,7 +121,7 @@ export async function serve({userscriptIdleMs = CHANNEL_IDLE_MS} = {}) {
 	function expireSessions() {
 		for (const [session,page] of sessions) if (Date.now() >= page.expires) closeSession(session,page,'Page session expired');
 	}
-	function channel(msg) {
+	function channel(msg, res) {
 		expireSessions();
 		if (msg.op === 'open') {
 			fields(msg,['op','origin','tools']);
@@ -119,24 +145,22 @@ export async function serve({userscriptIdleMs = CHANNEL_IDLE_MS} = {}) {
 			return {ok:true};
 		}
 		page.admit();
-		let reply;
 		if (msg.op === 'poll') {
 			fields(msg,['op','session']);
-			reply = {call:null};
+			touch(page);
 			for (const pending of page.pending.values()) if (pending.call) {
-				reply.call = pending.call; pending.call = null; break;
+				const call = pending.call; pending.call = null; return {call};
 			}
-		} else {
-			const failed = Object.hasOwn(msg,'error'), key = failed ? 'error' : 'text';
-			fields(msg,['op','session','id',key]);
-			if (typeof msg.id !== 'string' || typeof msg[key] !== 'string') throw channelError(400,'Invalid tool result');
-			const pending = page.pending.get(msg.id);
-			if (!pending || pending.call) throw channelError(404,'No such delivered call');
-			pending.done(null,toolResult(msg[key],failed));
-			reply = {ok:true};
+			return hold(page,res);
 		}
-		page.expires = Date.now()+userscriptIdleMs; page.timer.refresh();
-		return reply;
+		const failed = Object.hasOwn(msg,'error'), key = failed ? 'error' : 'text';
+		fields(msg,['op','session','id',key]);
+		if (typeof msg.id !== 'string' || typeof msg[key] !== 'string') throw channelError(400,'Invalid tool result');
+		const pending = page.pending.get(msg.id);
+		if (!pending || pending.call) throw channelError(404,'No such delivered call');
+		pending.done(null,toolResult(msg[key],failed));
+		touch(page);
+		return {ok:true};
 	}
 	async function dispatch(op, params) {
 		expireSessions();
@@ -153,7 +177,9 @@ export async function serve({userscriptIdleMs = CHANNEL_IDLE_MS} = {}) {
 		return new Promise((resolve,reject) => {
 			const done = (err,result) => {clearTimeout(timer); page.pending.delete(id); if (err) reject(err); else resolve(result);};
 			const timer = setTimeout(() => done(new Error('Page tool timed out')),60000);
-			page.pending.set(id, {done, call});
+			const pending = {done, call};
+			page.pending.set(id, pending);
+			if (page.waiter?.(call)) pending.call = null;
 		});
 	}
 	const server = createServer(async (req,res) => {
@@ -174,7 +200,10 @@ export async function serve({userscriptIdleMs = CHANNEL_IDLE_MS} = {}) {
 				const deadline = setTimeout(() => req.destroy(),5000);
 				res.once('close',() => {channelRequests--; clearTimeout(deadline);});
 				const msg = await channelBody(req);
-				if (!res.destroyed) res.end(JSON.stringify(channel(msg)));
+				// The deadline bounds a slow upload. A held poll answers later, so the deadline ends with the body.
+				clearTimeout(deadline);
+				const reply = await channel(msg,res);
+				if (!res.destroyed) res.end(JSON.stringify(reply));
 			} catch (err) {
 				if (!res.destroyed) {
 					if (!req.complete) res.setHeader('Connection','close');

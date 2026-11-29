@@ -18,8 +18,9 @@ before(async () => {
 	({serve} = await import('../src/bridge.js'));
 });
 after(async () => rm(temp,{recursive:true,force:true}));
+// A short hold keeps the tests that poll an idle page fast; the hold tests set their own.
 async function start(t, options) {
-	const server = await serve(options);
+	const server = await serve({pollHoldMs:20,...options});
 	t.after(async () => {server.closeAllConnections(); await new Promise(resolve => server.close(resolve));});
 	assert.equal(server.address().address,'127.0.0.1');
 }
@@ -201,4 +202,37 @@ test('parallel opens cannot exceed capacity and hot polling is bounded', async t
 	assert.equal(burst.filter(r => r.status === 429).length,1);
 	await ok({op:'close',session});
 	await ok(open);
+});
+
+test('an empty poll is held until a call arrives, and only the newest poll is held', {timeout:5000}, async t => {
+	await start(t,{pollHoldMs:2000});
+	const {session} = await ok(open);
+	const {tools:[{name}]} = await control('list');
+	const first = ok({op:'poll',session});
+	await delay(50);
+	const second = ok({op:'poll',session});
+	assert.deepEqual(await first,{call:null});
+	const started = Date.now();
+	const pending = control('call',{name,arguments:{n:1}});
+	const {call} = await second;
+	assert.ok(Date.now()-started < 1000,'the held poll must answer when the call arrives');
+	assert.deepEqual(call,{id:call.id,name:'status',arguments:{n:1}});
+	await ok({op:'result',session,id:call.id,text:'done'});
+	assert.deepEqual(await pending,{content:[{type:'text',text:'done'}]});
+	const held = ok({op:'poll',session});
+	await delay(50);
+	await ok({op:'close',session});
+	assert.deepEqual(await held,{call:null});
+});
+
+test('a page that only holds polls keeps its session', {timeout:5000}, async t => {
+	await start(t,{userscriptIdleMs:400,pollHoldMs:10000});
+	const {session} = await ok(open);
+	const started = Date.now();
+	for (let polls=0; Date.now()-started < 1200; polls++) {
+		const asked = Date.now();
+		assert.deepEqual(await ok({op:'poll',session}),{call:null});
+		assert.ok(Date.now()-asked >= 150,'the hold is capped below the idle lease, not skipped');
+	}
+	assert.equal((await control('list')).tools.length,1);
 });

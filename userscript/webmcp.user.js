@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         WebMCP — page tools for the local CLI
 // @namespace    https://github.com/FallDownTheSystem/WebMCP
-// @version      0.5.2
+// @version      0.5.3
 // @description  Automatically connect published page and embedded app tools to the local CLI and MCP server.
 // @match        https://*/*
 // @match        http://localhost/*
@@ -359,9 +359,10 @@
 					if(!current()) break;
 					activeSession=session; wait=300;
 					while(current()) {
-						const {call}=await rpc({op:'poll',session});
+						const asked=Date.now(), {call}=await rpc({op:'poll',session});
 						if(!current()) break;
-						if(!call) {await delay(250);continue;}
+						// The bridge holds an empty poll until a call arrives. A quick empty answer comes from an older bridge.
+						if(!call) {if(Date.now()-asked<1000) await delay(250); continue;}
 						prune();
 						const route=routes.get(call.name);
 						// Keep polling while a slow tool runs: the poll also keeps this document's lease alive.
