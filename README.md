@@ -3,8 +3,8 @@
 Let Claude Code, Codex or any MCP client call the [WebMCP](https://github.com/webmachinelearning/webmcp) tools of the pages open in your browser. A userscript connects each tab to a bridge, a small server on your own machine, and this package's MCP server and CLI talk to that bridge.
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://cdn.jsdelivr.net/gh/FallDownTheSystem/WebMCP@main/docs/how-it-works-dark.svg">
-  <img alt="Your agent calls the webmcp MCP server or CLI, which talks to a local bridge on 127.0.0.1:4797. A userscript in a browser tab polls the bridge and forwards each call to the page's tools, or to the tools of an iframe on the page." src="https://cdn.jsdelivr.net/gh/FallDownTheSystem/WebMCP@main/docs/how-it-works.svg" width="880">
+  <source media="(prefers-color-scheme: dark)" srcset="https://cdn.jsdelivr.net/gh/FallDownTheSystem/WebMCP@e7ac07b37ab63f82af1d9c1086352f138ecfc325/docs/how-it-works-dark.svg">
+  <img alt="Your agent calls the webmcp MCP server or CLI, which talks to a local bridge on 127.0.0.1:4797. A userscript in a browser tab polls the bridge and forwards each call to the page's tools, or to the tools of an iframe on the page." src="https://cdn.jsdelivr.net/gh/FallDownTheSystem/WebMCP@e7ac07b37ab63f82af1d9c1086352f138ecfc325/docs/how-it-works.svg" width="880">
 </picture>
 
 ## What WebMCP is
