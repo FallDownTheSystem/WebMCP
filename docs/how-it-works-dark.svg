@@ -19,8 +19,6 @@
 		</style>
 	</defs>
 
-	<rect x="0" y="30" width="880" height="340" rx="12" fill="#0d1117"/>
-
 	<rect class="box" x="0.75" y="140.75" width="180" height="118.5" rx="10"/>
 	<text class="title" x="20" y="176">Your agent</text>
 	<text class="label" x="20" y="200">Claude Code, Codex,</text>
