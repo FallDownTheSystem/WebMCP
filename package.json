@@ -1,17 +1,42 @@
 {
 	"name": "@falldownthesystem/webmcp",
-	"version": "0.3.0",
+	"version": "0.3.1",
 	"description": "An MCP server and CLI that call the WebMCP tools of pages open in your browser",
-	"keywords": ["webmcp", "mcp", "model-context-protocol", "userscript", "tampermonkey", "agent", "cli"],
+	"keywords": [
+		"webmcp",
+		"mcp",
+		"model-context-protocol",
+		"userscript",
+		"tampermonkey",
+		"agent",
+		"cli"
+	],
 	"homepage": "https://github.com/FallDownTheSystem/WebMCP#readme",
 	"bugs": "https://github.com/FallDownTheSystem/WebMCP/issues",
-	"repository": {"type": "git", "url": "git+https://github.com/FallDownTheSystem/WebMCP.git"},
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/FallDownTheSystem/WebMCP.git"
+	},
 	"license": "MIT",
 	"type": "module",
-	"bin": {"webmcp": "src/main.js"},
-	"engines": {"node": ">=22"},
-	"scripts": {"test": "node --test"},
-	"dependencies": {"@modelcontextprotocol/sdk": "^1.32.2"},
-	"files": ["src/", "userscript/", "example/frame-tools.js"],
-	"publishConfig": {"access": "public"}
+	"bin": {
+		"webmcp": "src/main.js"
+	},
+	"engines": {
+		"node": ">=22"
+	},
+	"scripts": {
+		"test": "node --test"
+	},
+	"dependencies": {
+		"@modelcontextprotocol/sdk": "^1.32.2"
+	},
+	"files": [
+		"src/",
+		"userscript/",
+		"example/frame-tools.js"
+	],
+	"publishConfig": {
+		"access": "public"
+	}
 }
