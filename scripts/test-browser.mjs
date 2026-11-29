@@ -219,6 +219,8 @@ async function run() {
             window.testClicks = 0;
             window.testWindowReplies = 0;
             window.testConnects = 0;
+            window.testPolyfillMessages = 0;
+            addEventListener('message', e => {if (typeof e.data === 'string' && e.data.startsWith('webmcp-polyfill:')) ++window.testPolyfillMessages;});
             addEventListener('message', e => {if (e.data?.type === 'webmcp:connect' && e.data.version === 1 && e.ports.length === 1) ++window.testConnects;});
             addEventListener('click', () => ++window.testClicks, true);
             addEventListener('message', e => {if (['catalog','call','result'].includes(e.data?.type)) ++window.testWindowReplies;});
@@ -266,6 +268,8 @@ async function run() {
             // The early click hit a disabled button, which fires no click event at all.
             const clicks = f === page.mainFrame() ? 1 : 0;
             assert.deepEqual(await f.evaluate(() => [testClicks, testWindowReplies, typeof GM_xmlhttpRequest]), [clicks,0,'undefined']);
+            // No document here reads document.modelContext, so the polyfill must stay uninstalled and silent.
+            assert.equal(await f.evaluate(() => testPolyfillMessages), 0, `Polyfill messages reached ${f.url()}`);
         }
         assert.deepEqual(issues, []);
         console.log('PASS: isolated Edge, stdio MCP and CLI; one approval for the frame, stockroom 6 → 2, sibling excluded.');

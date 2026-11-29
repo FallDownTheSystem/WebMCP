@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         WebMCP — page tools for the local CLI
 // @namespace    https://github.com/FallDownTheSystem/WebMCP
-// @version      0.5.0
+// @version      0.5.1
 // @description  Automatically connect published page and embedded app tools to the local CLI and MCP server.
 // @match        https://*/*
 // @match        http://localhost/*
@@ -42,8 +42,9 @@
 		try {
 			const polyfill = GM_getResourceText('polyfill');
 			const element = GM_addElement(document.documentElement, 'script', {textContent:
-				`if (!('modelContext' in document || 'modelContext' in navigator || 'ModelContext' in window || 'Tool' in window || 'ToolActivatedEvent' in window || 'ToolCancelEvent' in window)) {\n${polyfill}\n}\n` +
-				(topLevel ? `;(${pageTools.toString()})(${JSON.stringify(ticket)});` : '')});
+				`(() => {\nconst native = 'modelContext' in document || 'modelContext' in navigator || 'ModelContext' in window || 'Tool' in window || 'ToolActivatedEvent' in window || 'ToolCancelEvent' in window;\n` +
+				`const whenReady = (${lazyPolyfill.toString()})(native ? null : function () {\n${polyfill}\n});\n` +
+				(topLevel ? `(${pageTools.toString()})(${JSON.stringify(ticket)}, whenReady);\n` : '') + '})();'});
 			element?.remove();
 			if (topLevel) {
 				const channel = new MessageChannel();
@@ -53,12 +54,35 @@
 		} catch { /* Cooperating embeds can still publish their own tools without a page API. */ }
 	}
 
+	// Runs in the page world. The polyfill announces itself to every frame in the tab as soon as it installs,
+	// and some sites treat any cross-frame string message as their own (a forum editor pasted each one as an
+	// embed). So it installs only when the page itself first reads document.modelContext.
+	function lazyPolyfill(install) {
+		const waiting = [];
+		let ready = !install;
+		if (install) {
+			const activate = () => {
+				if (ready) return;
+				ready = true;
+				delete document.modelContext;
+				install();
+				for (const callback of waiting.splice(0)) try { callback(); } catch {}
+			};
+			Object.defineProperty(document, 'modelContext', {configurable:true, enumerable:true, get() { activate(); return document.modelContext; }});
+		}
+		return callback => { if (ready) callback(); else waiting.push(callback); };
+	}
+
 	// Runs in the page world. Keep the actual WebMCP handle so each call reaches its registration.
-	function pageTools(ticket) {
+	function pageTools(ticket, whenReady) {
 		function receive(e) {
 			if (e.source !== window || e.origin !== location.origin || e.data !== ticket || e.ports.length !== 1) return;
 			window.removeEventListener('message', receive);
-			const ctx = document.modelContext, port = e.ports[0];
+			const port = e.ports[0];
+			whenReady(() => serve(port));
+		}
+		function serve(port) {
+			const ctx = document.modelContext;
 			if (!ctx?.getTools || !ctx?.executeTool) { port.close(); return; }
 			let handles = new Map(), revision = 0, serial = 0;
 			const sources = new WeakMap(), life = new AbortController();
