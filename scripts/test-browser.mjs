@@ -271,6 +271,15 @@ async function run() {
             // No document here reads document.modelContext, so the polyfill must stay uninstalled and silent.
             assert.equal(await f.evaluate(() => testPolyfillMessages), 0, `Polyfill messages reached ${f.url()}`);
         }
+        // No observer watches the document, so removal and insertion are found through the sweep and the load event.
+        const listed = async want => {
+            for (const end = Date.now() + 5000; Date.now() < end; await delay(100)) if ((await list()).length === want) return;
+            assert.fail(`Expected ${want} tools; last catalog: ${JSON.stringify(await list())}`);
+        };
+        await page.evaluate(app => document.querySelector(`iframe[src="${app}/stockroom"]`).remove(), app);
+        await listed(0);
+        await page.evaluate(app => document.body.append(Object.assign(document.createElement('iframe'), {src:`${app}/stockroom`})), app);
+        await listed(2);
         assert.deepEqual(issues, []);
         console.log('PASS: isolated Edge, stdio MCP and CLI; one approval for the frame, stockroom 6 → 2, sibling excluded.');
     } finally {

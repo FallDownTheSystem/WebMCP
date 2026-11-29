@@ -1,6 +1,6 @@
 {
 	"name": "@falldownthesystem/webmcp",
-	"version": "0.3.2",
+	"version": "0.3.3",
 	"description": "An MCP server and CLI that call the WebMCP tools of pages open in your browser",
 	"keywords": [
 		"webmcp",

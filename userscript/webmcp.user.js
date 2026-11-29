@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         WebMCP — page tools for the local CLI
 // @namespace    https://github.com/FallDownTheSystem/WebMCP
-// @version      0.5.1
+// @version      0.5.2
 // @description  Automatically connect published page and embedded app tools to the local CLI and MCP server.
 // @match        https://*/*
 // @match        http://localhost/*
@@ -56,7 +56,8 @@
 
 	// Runs in the page world. The polyfill announces itself to every frame in the tab as soon as it installs,
 	// and some sites treat any cross-frame string message as their own (a forum editor pasted each one as an
-	// embed). So it installs only when the page itself first reads document.modelContext.
+	// embed). So it installs only when the page itself first reads document.modelContext. The getter is not
+	// enumerable, so a script that only lists the document's properties does not install it.
 	function lazyPolyfill(install) {
 		const waiting = [];
 		let ready = !install;
@@ -68,7 +69,7 @@
 				install();
 				for (const callback of waiting.splice(0)) try { callback(); } catch {}
 			};
-			Object.defineProperty(document, 'modelContext', {configurable:true, enumerable:true, get() { activate(); return document.modelContext; }});
+			Object.defineProperty(document, 'modelContext', {configurable:true, enumerable:false, get() { activate(); return document.modelContext; }});
 		}
 		return callback => { if (ready) callback(); else waiting.push(callback); };
 	}
@@ -315,7 +316,7 @@
 
 	function host() {
 		const peers = new Set(), frames = new Map(), gate = approvals();
-		let seq=0, activeSession, signature='', generation=0, scheduled=false;
+		let seq=0, activeSession, signature='', generation=0, scheduled=false, sweep;
 		const delay = ms => new Promise(resolve=>setTimeout(resolve,ms));
 		function rpc(payload) {
 			return new Promise((resolve,reject)=>{
@@ -330,6 +331,10 @@
 			if (scheduled || lifetime.signal.aborted) return;
 			scheduled=true; queueMicrotask(()=>{
 				scheduled=false;
+				// A removed iframe sends nothing, so look for one only while a frame publishes tools.
+				const remote=[...peers].some(p=>!p.local && p.tools.size);
+				if(remote && !sweep) sweep=setInterval(prune,1000);
+				else if(!remote && sweep) {clearInterval(sweep); sweep=undefined;}
 				const routes=new Map(),tools=[];
 				for(const peer of peers) for(const [name,tool] of peer.tools) {
 					if(routes.size===256 || routes.has(name)) continue;
@@ -357,6 +362,7 @@
 						const {call}=await rpc({op:'poll',session});
 						if(!current()) break;
 						if(!call) {await delay(250);continue;}
+						prune();
 						const route=routes.get(call.name);
 						// Keep polling while a slow tool runs: the poll also keeps this document's lease alive.
 						void (async()=>{
@@ -413,12 +419,14 @@
 			remove(f);const ch=new MessageChannel();const stop=attach(ch.port1,`frame${++seq}.`,target);frames.set(f,{stop,target});
 			try{f.contentWindow.postMessage({type:'webmcp:connect',version:1},target,[ch.port2]);}catch{remove(f);}
 		}
-		function scan(){for(const f of frames.keys())if(!f.isConnected)remove(f);for(const f of document.querySelectorAll('iframe'))probe(f);}
-		const observer=new MutationObserver(records=>{if(records.some(r=>r.type==='attributes'||[...r.addedNodes,...r.removedNodes].some(n=>n.localName==='iframe'||n.querySelector?.('iframe'))))scan();});
-		observer.observe(document,{subtree:true,childList:true,attributes:true,attributeFilter:['src','srcdoc','sandbox']});
-		document.addEventListener('load',e=>{if(e.target.localName==='iframe')probe(e.target,true);},{capture:true,signal:lifetime.signal});
+		function prune(){for(const f of frames.keys())if(!f.isConnected)remove(f);}
+		function scan(){prune();for(const f of document.querySelectorAll('iframe'))probe(f);}
+		// No observer on the document: it made every DOM change on the page run this script, and many sites rebuild
+		// much of the page when their tab is shown again. An iframe loads each time it is inserted or navigated,
+		// and a sandbox change takes effect only then, so its load is also the first moment its document can take a port.
+		document.addEventListener('load',e=>{if(e.target.localName==='iframe'){prune();probe(e.target,true);}},{capture:true,signal:lifetime.signal});
 		window.addEventListener('message',e=>{if(e.data?.type!=='webmcp:available'||e.data.version!==1)return;for(const f of document.querySelectorAll('iframe'))if(f.contentWindow===e.source&&owner(f)===e.origin){probe(f,true);break;}},{signal:lifetime.signal});
-		lifetime.signal.addEventListener('abort',()=>{++generation;close(activeSession);observer.disconnect();for(const f of frames.keys())remove(f);},{once:true});scan();return attach;
+		lifetime.signal.addEventListener('abort',()=>{++generation;close(activeSession);clearInterval(sweep);sweep=undefined;for(const f of frames.keys())remove(f);},{once:true});scan();return attach;
 	}
 	start();
 })();
