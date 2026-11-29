@@ -97,7 +97,7 @@ webmcp tools call b731eb105162fbdd:add-todo '{"text":"Buy milk"}'
 
 ## Iframes and design canvases
 
-Design tools such as [Claude Design](https://claude.ai/design) show each board in its own iframe. Each board is a direct child of the claude.ai page, on a separate origin under `frame.claudeusercontent.com`.
+Design tools such as Design artifacts in [Claude Artifacts](https://claude.ai) show each board in its own iframe. Each board is a direct child of the claude.ai page, on a separate origin under `frame.claudeusercontent.com`.
 
 WebMCP shares a cross-origin iframe's tools with its parent only when both sides opt in. The parent grants the iframe `allow="tools"`, and it names the iframe's origin when it reads tools. A canvas that renders your boards does neither, so the page around them sees none of their tools.
 
@@ -164,9 +164,9 @@ For those, register tools of your own beside the three. A read-only `read` tool 
 
 Inside an iframe, skip `registerTools`. Wrap the agent's `agentTools` as tool objects and pass them, with your own tools, to the frame adapter. The example below sets this up.
 
-## Example: a Claude Design board your agent can use
+## Example: a Design artifact your agent can use
 
-Paste this prompt into Claude Design:
+In Claude, ask for a new Design artifact with this prompt:
 
 ```text
 Build a support ticket triage board.
@@ -200,7 +200,7 @@ exposeFrameTools({ parentOrigin: 'https://claude.ai', tools: [...sdkTools, read]
 Don't call registerTools or document.modelContext inside the board.
 ```
 
-Keep the board open in Claude Design, in a browser with the userscript installed, then ask your agent:
+Keep the artifact open in a browser with the userscript installed, then ask your agent:
 
 > Use webmcp to list the board's tools. Show only the high priority tickets, then read the board and tell me which customer has the most of them.
 
